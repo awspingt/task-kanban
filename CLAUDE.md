@@ -27,6 +27,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## MCP 活用ルール
 
 - ライブラリ・フレームワークの最新仕様は Context7 MCP で確認する。
+- Supabase プロジェクトの情報（URL・公開キー・テーブル構成など）は Supabase MCP で確認する。スキーマを変更する前に `list_tables` で現在の構成を確認する。
 
 ## テストルール
 
@@ -68,6 +69,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | スタイリング | Tailwind CSS 4.3（`@tailwindcss/turbopack` で処理） |
 | フォント | `next/font/google`（Geist / Geist Mono） |
 | Lint | ESLint 10 + `eslint-config-next`（core-web-vitals / typescript） |
+| データベース | Supabase（`@supabase/supabase-js` 2.120 + `@supabase/ssr` 0.12） |
 | テスト | Vitest 5 + React Testing Library 16 + jsdom 31 |
 | パッケージ管理 | npm（`package-lock.json`） |
 | 実行環境 | Node.js 24.15 以上（Vitest 5 / jsdom 31 の要件） |
@@ -77,11 +79,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 task-kanban/
 ├── src/
-│   └── app/              # App Router のルート（ページ・レイアウト）
-│       ├── layout.tsx    # ルートレイアウト（フォント・globals.css の読み込み）
-│       ├── page.tsx      # トップページ (/)
-│       ├── globals.css   # Tailwind の読み込みとテーマ変数 (@theme inline)
-│       └── favicon.ico
+│   ├── app/              # App Router のルート（ページ・レイアウト）
+│   │   ├── layout.tsx    # ルートレイアウト（フォント・globals.css の読み込み）
+│   │   ├── page.tsx      # トップページ (/)
+│   │   ├── globals.css   # Tailwind の読み込みとテーマ変数 (@theme inline)
+│   │   └── favicon.ico
+│   ├── lib/
+│   │   └── supabase/
+│   │       ├── env.ts             # 環境変数の取得（未設定ならエラー）
+│   │       ├── client.ts          # Client Component 用クライアント
+│   │       ├── server.ts          # Server Component / Server Action / Route Handler 用クライアント
+│   │       └── checkConnection.ts # 接続確認（Auth のヘルスチェック）
+│   └── instrumentation.ts # サーバー起動時に Supabase の接続を確認
+├── .env.example          # 環境変数のキー一覧（値は .env.local に書く）
 ├── public/               # 静的ファイル（/ 直下で配信される SVG など）
 ├── __tests__/            # Vitest のテストファイル
 ├── next.config.ts        # Next.js 設定（Cache Components・Turbopack ルール）
@@ -111,6 +121,18 @@ npx vitest run -t "テスト名の一部"          # テスト名で絞り込み
 - **`next.config.ts` で実験的機能を有効化**: `cacheComponents: true`（Cache Components）と `partialPrefetching: true`。データ取得・キャッシュ・プリフェッチ周りを書く際は、これらを前提にドキュメントを確認すること。
 - **Tailwind CSS v4 は PostCSS ではなく Turbopack ローダー (`@tailwindcss/turbopack`) で処理**しており、`next.config.ts` の `turbopack.rules` に設定がある。PostCSS 設定ファイルや `tailwind.config.*` は存在しない。テーマ変数は `src/app/globals.css` の `@theme inline` で定義。
 - `LayoutProps<"/">` のようなルート型ヘルパーは Next.js が生成するグローバル型（`.next/types`）。
+
+## Supabase
+
+- **環境変数**: `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` の2つ（キー一覧は `.env.example`）。実際の値は `.env.local` に書き、コミットしない。キーは旧来の anon キーではなく、公開キー（`sb_publishable_...`）を使う。シークレットキーはブラウザに渡るため `NEXT_PUBLIC_` 付きの変数に入れない。
+- **環境変数は直接読まず、`getSupabaseEnv()`（`src/lib/supabase/env.ts`）を通して取得する**。値がないときは分かりやすいエラーを投げる。
+- **クライアントは用途で使い分ける**:
+  - Client Component → `@/lib/supabase/client` の `createClient()`（同期）。
+  - Server Component / Server Action / Route Handler → `@/lib/supabase/server` の `createClient()`（**async**。`await createClient()` で使う）。リクエストごとに作成し、モジュールのトップレベルで共有しない。
+- `server.ts` は `@supabase/ssr` 推奨の `getAll` / `setAll` で Cookie を扱う（非推奨の `get` / `set` / `remove` は使わない）。Server Component からは Cookie を書き込めないため `setAll` の例外は握りつぶしている。認証を導入してセッションを更新する場合は Proxy（旧 Middleware）での実装が別途必要。
+- **起動時の接続確認**: `src/instrumentation.ts` の `register()` が Node.js ランタイムでのみ `checkSupabaseConnection()` を実行し、**失敗時だけ** `console.error` で `[supabase] 接続に失敗しました: <理由>` を出す（成功時は何も出さない）。`register()` はサーバー起動時に1回しか呼ばれないため、`.env.local` や `instrumentation.ts` を変更したら dev サーバーを再起動する。
+- 接続確認はテーブルに依存しないよう `/auth/v1/health` に `apikey` ヘッダー付きで問い合わせている（タイムアウト 5 秒）。
+- テストでは `vi.stubEnv` で環境変数を、`vi.stubGlobal("fetch", ...)` で通信を差し替え、`afterEach` で `vi.unstubAllEnvs()` / `vi.unstubAllGlobals()` を呼んで元に戻す（例: `__tests__/checkConnection.test.ts`）。
 
 ## テスト
 
