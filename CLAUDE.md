@@ -8,9 +8,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## コーディングルール
 
-- 変更後は必ず `npm test` を実行し、テストが通ることを確認する。
+- 変更後は必ずテストを実行し、通ることを確認する。`npm test` は watch モードで終わらないため、1回だけ実行するときは `npm run test:run` を使う。あわせて `npx tsc --noEmit` と `npm run lint` も通す。
+- 機能追加・仕様変更はテストを先に書き、失敗すること（Red）を確認してから実装して通す（Green）。
 - 変更は1つの関心事に絞り、小さい単位で行う。
 - 指示された範囲以外のコードは変更しない。
+- コミット・プッシュは指示されたときだけ行う。コミットには今回の作業で変更したファイルだけを含め、`.mcp.json` や `.claude/` などユーザーが用意したファイルは確認してから含める。
 
 ## コーディング規約
 
@@ -20,9 +22,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 禁止事項
 
-- `console.log` を本番コードに残さない。
-- 既存のテストを削除しない。
+- `console.log` を本番コードに残さない。正常時のログは出さず、運用上必要なエラーだけ `console.error` で出す（例: `src/instrumentation.ts`）。
+- 既存のテストを削除しない。仕様変更で期待値が変わる場合は、テストを残したまま期待値を書き換える。
 - `any` 型を使用しない。
+- `.env.local` を読まない（権限で拒否される）。接続先の確認は Supabase MCP で行う。
+- ユーザーが起動した dev サーバーを停止しない。`next dev` は同じディレクトリで2つ目を起動できないため、再起動が必要なときはユーザーに依頼する。
 
 ## MCP 活用ルール
 
@@ -59,6 +63,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 日時に依存する処理は `vi.useFakeTimers()` と `vi.setSystemTime()` で日時を固定する。
 - モックの返り値は、各テストの中で明示的に設定する。
 
+## アプリの仕様（タスクカンバン）
+
+- トップページ（`/`）に見出し「タスクカンバン」と、「未着手 / 進行中 / 完了」の3列のカンバンを表示する。
+- **追加**: 各列の見出し横の「＋」ボタンで、その列の中に追加フォームを開く。追加したタスクはその列のステータスで保存され、成功するとフォームは閉じる。
+- **編集**: カードの「編集」でカードの中にフォームを開き、タイトル・説明・ステータスを変更する。ステータスを変えると対応する列へ移動する（ドラッグ&ドロップはなし）。
+- **削除**: カードの「削除」で確認ダイアログを開き、「削除する」を押したときだけ削除する。
+- 追加・編集・削除の結果は再読み込みなしで一覧にすぐ反映する。失敗時は一覧を変えずにエラーを表示する。
+- 認証はまだない（全員が同じタスクを操作できる）。
+
 ## 技術スタック
 
 | 分類 | 使用技術 |
@@ -70,7 +83,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | フォント | `next/font/google`（Geist / Geist Mono） |
 | Lint | ESLint 10 + `eslint-config-next`（core-web-vitals / typescript） |
 | データベース | Supabase（`@supabase/supabase-js` 2.120 + `@supabase/ssr` 0.12） |
-| テスト | Vitest 5 + React Testing Library 16 + jsdom 31 |
+| テスト | Vitest 5 + React Testing Library 16（+ user-event）+ jsdom 31 |
 | パッケージ管理 | npm（`package-lock.json`） |
 | 実行環境 | Node.js 24.15 以上（Vitest 5 / jsdom 31 の要件） |
 
@@ -81,19 +94,32 @@ task-kanban/
 ├── src/
 │   ├── app/              # App Router のルート（ページ・レイアウト）
 │   │   ├── layout.tsx    # ルートレイアウト（フォント・globals.css の読み込み）
-│   │   ├── page.tsx      # トップページ (/)
+│   │   ├── page.tsx      # トップページ (/)。見出しと <TaskBoard /> を表示
 │   │   ├── globals.css   # Tailwind の読み込みとテーマ変数 (@theme inline)
 │   │   └── favicon.ico
+│   ├── components/       # UI コンポーネント
+│   │   ├── TaskBoard.tsx     # カンバン全体（一覧取得・追加・更新・削除の state 管理）
+│   │   ├── TaskColumn.tsx    # ステータスごとの列（＋ボタンでその列のステータスのタスクを追加）
+│   │   ├── TaskCard.tsx      # タスクカード（表示 ⇄ 編集の切り替え）
+│   │   ├── TaskForm.tsx      # 追加・編集共用フォーム（列・カードの中に表示）
+│   │   └── ConfirmDialog.tsx # 削除前の確認ダイアログ (role="alertdialog")
 │   ├── lib/
+│   │   ├── tasks/
+│   │   │   ├── types.ts      # Task 型・ステータスの並び順と表示名
+│   │   │   ├── validation.ts # 入力チェック（DB の check 制約と同じ上限）
+│   │   │   └── taskApi.ts    # tasks テーブルの CRUD
 │   │   └── supabase/
 │   │       ├── env.ts             # 環境変数の取得（未設定ならエラー）
 │   │       ├── client.ts          # Client Component 用クライアント
 │   │       ├── server.ts          # Server Component / Server Action / Route Handler 用クライアント
+│   │       ├── database.types.ts  # DB の型（MCP で自動生成。手で編集しない）
 │   │       └── checkConnection.ts # 接続確認（Auth のヘルスチェック）
 │   └── instrumentation.ts # サーバー起動時に Supabase の接続を確認
 ├── .env.example          # 環境変数のキー一覧（値は .env.local に書く）
+├── .mcp.json             # Claude Code 用の Supabase MCP サーバー設定（秘密情報なし）
 ├── public/               # 静的ファイル（/ 直下で配信される SVG など）
 ├── __tests__/            # Vitest のテストファイル
+│   └── helpers/          # テスト用ヘルパー（fakeSupabase.ts など。テストとしては実行されない）
 ├── next.config.ts        # Next.js 設定（Cache Components・Turbopack ルール）
 ├── vitest.config.mts     # Vitest 設定
 ├── eslint.config.mjs     # ESLint flat config
@@ -132,10 +158,42 @@ npx vitest run -t "テスト名の一部"          # テスト名で絞り込み
 - `server.ts` は `@supabase/ssr` 推奨の `getAll` / `setAll` で Cookie を扱う（非推奨の `get` / `set` / `remove` は使わない）。Server Component からは Cookie を書き込めないため `setAll` の例外は握りつぶしている。認証を導入してセッションを更新する場合は Proxy（旧 Middleware）での実装が別途必要。
 - **起動時の接続確認**: `src/instrumentation.ts` の `register()` が Node.js ランタイムでのみ `checkSupabaseConnection()` を実行し、**失敗時だけ** `console.error` で `[supabase] 接続に失敗しました: <理由>` を出す（成功時は何も出さない）。`register()` はサーバー起動時に1回しか呼ばれないため、`.env.local` や `instrumentation.ts` を変更したら dev サーバーを再起動する。
 - 接続確認はテーブルに依存しないよう `/auth/v1/health` に `apikey` ヘッダー付きで問い合わせている（タイムアウト 5 秒）。
+- **アプリと Claude Code は別経路で接続する**: アプリは公開キー（環境変数）で REST / Auth API に、Claude Code は `.mcp.json` の Supabase MCP にアカウントの OAuth で接続する。MCP はアカウント権限で動くため、テーブル作成や SQL 実行もできる。MCP が使えない（メンテナンスなど）ときもアプリには影響しない。
 - テストでは `vi.stubEnv` で環境変数を、`vi.stubGlobal("fetch", ...)` で通信を差し替え、`afterEach` で `vi.unstubAllEnvs()` / `vi.unstubAllGlobals()` を呼んで元に戻す（例: `__tests__/checkConnection.test.ts`）。
+
+### データベース（プロジェクト `kudzrsrurjxxxwbcxlgx`）
+
+- **`public.tasks`**: `id`（uuid）、`title`（必須。前後の空白を除いて1〜100文字）、`description`（既定値は空文字、1000文字以内）、`status`（enum `task_status`: `todo` / `in_progress` / `done`、既定値は `todo`）、`created_at`、`updated_at`（トリガー `tasks_set_updated_at` で自動更新）。
+- **スキーマの変更は Supabase MCP の `apply_migration` で行う**（DDL を `execute_sql` で流さない）。変更後は `get_advisors`（security）で警告を確認する。
+- **新しいテーブルには `grant ... to anon, authenticated` が必要**。このプロジェクトでは API 用ロールに権限が自動で付与されないため、RLS ポリシーだけでは公開キーからアクセスできない（`permission denied for table` になる）。
+- **RLS は有効で、現在は anon / authenticated に全操作を許可している（暫定）**。認証を導入したら、ユーザーごとに制限するポリシーへ置き換える。
+- **権限・ポリシーの動作確認**は、`execute_sql` で `begin; set local role anon; ...; rollback;` のように公開キーと同じロールで実行し、ロールバックしてデータを残さない。
+- **型の再生成**: スキーマを変えたら MCP の `generate_typescript_types` の出力で `src/lib/supabase/database.types.ts` を置き換える。両クライアントは `<Database>` 型付きで、`Task` などの型は `src/lib/tasks/types.ts` でここから導出している。
+- 入力の上限（タイトル100文字・説明1000文字）は DB の check 制約と `src/lib/tasks/validation.ts` の両方にあるため、変えるときは両方を揃える。文字数は Postgres の `char_length` と同じくコードポイント単位で数える。
+
+### タスク機能の実装方針
+
+- 一覧の取得と CRUD は Client Component（`TaskBoard`）からブラウザ用クライアントで行う。Vitest は async Server Component に非対応のため、テストできる形を優先している。
+- 追加は `TaskColumn` が列のステータスを付けて `TaskBoard` の `handleCreate(values, status)` を呼ぶ（`createTask(input, status)`）。編集は `TaskCard` の中で行う。
+- `TaskForm` の `onSubmit` は保存に成功したら `true` を返し、呼び出し側（列・カード）がフォームを閉じる。
+- 追加・更新は `.select().single()` で保存後の行を受け取り、その行で state を更新して即座に画面へ反映する（再取得はしない）。失敗したときは state を変えず、`role="alert"` でエラーを表示する。
+- 削除は `ConfirmDialog` で確認してから行う。jsdom で動かない `<dialog>.showModal()` や `window.confirm` は使わない。
+- **テストは `__tests__/helpers/fakeSupabase.ts` を使う**: `setupFakeSupabase({ tasks, failingMethods })` が環境変数と `fetch` を差し替え、`/rest/v1/tasks` への GET / POST / PATCH / DELETE に応答する（supabase-js 自体は本物を使う）。`requestsOf("POST")` で送信されたリクエスト（`method` / `url` / `body`）を確認でき、テストデータは `buildTask(overrides)` で作る。
 
 ## テスト
 
 - `@/` エイリアスは `vite-tsconfig-paths` プラグインではなく Vite 標準の `resolve.tsconfigPaths: true` で解決している（プラグインは非推奨のため削除済み）。
 - テストファイルはルートの `__tests__/` に配置（`app` 配下に同居させることも可能）。
 - Vitest は **async Server Component に非対応**。また jsdom では App Router のナビゲーションランタイムが動かないため、それらは E2E テストで検証する。
+- 操作は `@testing-library/user-event`（`userEvent.setup()`）で行う。`@testing-library/jest-dom` は入っていないため、検証は `toBeDefined()` / `toBeNull()` / `textContent` で行う。
+- `it.each` で同じ値をテスト名に複数回使うときは、オブジェクト形式の引数と `$name` を使う（`%s` は引数を順に消費するため2つ目が `undefined` になる）。
+- **画面要素のアクセシブルな名前**（テストではこれで取得する）:
+
+  | 要素 | 取得方法 |
+  | --- | --- |
+  | 列 | `getByRole("region", { name: "未着手" })`（列見出しの `h2`） |
+  | タスクカード | `getByRole("article", { name: <タスクのタイトル> })` |
+  | 列の「＋」ボタン | `getByRole("button", { name: "未着手にタスクを追加" })` |
+  | 追加・編集フォーム | `getByRole("form", { name: "タスクを追加" \| "タスクを編集" })`。入力欄は `getByLabelText("タイトル" \| "説明" \| "ステータス")` |
+  | 削除の確認ダイアログ | `getByRole("alertdialog", { name: "タスクを削除しますか？" })` |
+  | エラー表示 | `getByRole("alert")`（エラーがあるときだけ描画される） |
