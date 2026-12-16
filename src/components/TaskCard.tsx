@@ -1,8 +1,15 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { Task, TaskUpdateInput } from "@/lib/tasks/types";
+import { cn } from "@/lib/utils";
 import { TaskForm } from "./TaskForm";
+
+/** shadcn の Card と同じ見た目（article 要素として描画するためクラスを直接当てる） */
+const cardClassName =
+  "rounded-xl bg-card p-3 text-sm text-card-foreground shadow-xs ring-1 ring-foreground/10";
 
 type TaskCardProps = {
   task: Task;
@@ -25,7 +32,7 @@ export function TaskCard({ task, onUpdate, onRequestDelete }: TaskCardProps) {
     return (
       <article
         aria-label={task.title}
-        className="rounded-md border border-zinc-300 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-950"
+        className={cn(cardClassName, "shadow-sm ring-ring/40")}
       >
         <TaskForm
           label="タスクを編集"
@@ -46,31 +53,38 @@ export function TaskCard({ task, onUpdate, onRequestDelete }: TaskCardProps) {
   return (
     <article
       aria-labelledby={titleId}
-      className="rounded-md border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
+      className={cn(
+        cardClassName,
+        "group/task transition-shadow hover:shadow-md hover:ring-foreground/15",
+      )}
     >
-      <h3 id={titleId} className="font-medium break-words">
+      <h3 id={titleId} className="leading-snug font-medium break-words">
         {task.title}
       </h3>
       {task.description && (
-        <p className="mt-1 text-sm whitespace-pre-wrap break-words text-zinc-600 dark:text-zinc-400">
+        <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">
           {task.description}
         </p>
       )}
-      <div className="mt-2 flex gap-2">
-        <button
-          type="button"
+      <div className="mt-3 flex justify-end gap-1">
+        <Button
+          variant="ghost"
+          size="xs"
           onClick={() => setIsEditing(true)}
-          className="rounded border border-zinc-300 px-2 py-0.5 text-xs dark:border-zinc-700"
+          className="text-muted-foreground"
         >
+          <Pencil aria-hidden="true" />
           編集
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="xs"
           onClick={() => onRequestDelete(task)}
-          className="rounded border border-red-300 px-2 py-0.5 text-xs text-red-600"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
+          <Trash2 aria-hidden="true" />
           削除
-        </button>
+        </Button>
       </div>
     </article>
   );

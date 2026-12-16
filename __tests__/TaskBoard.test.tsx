@@ -392,6 +392,36 @@ describe("TaskBoard タスクの削除", () => {
     expect(fake.requestsOf("DELETE")).toHaveLength(0);
   });
 
+  it("確認ダイアログを開いたとき、キャンセルボタンにフォーカスが当たる", async () => {
+    setupFakeSupabase({
+      tasks: [buildTask({ id: "1", title: "タスク" })],
+    });
+    const { user } = await renderBoard();
+
+    const card = screen.getByRole("article", { name: "タスク" });
+    await user.click(within(card).getByRole("button", { name: "削除" }));
+
+    const cancelButton = await within(
+      screen.getByRole("alertdialog"),
+    ).findByRole("button", { name: "キャンセル" });
+    await vi.waitFor(() => expect(document.activeElement).toBe(cancelButton));
+  });
+
+  it("確認ダイアログで Esc キーを押したとき、ダイアログが閉じタスクが残る", async () => {
+    const fake = setupFakeSupabase({
+      tasks: [buildTask({ id: "1", title: "残すタスク" })],
+    });
+    const { user } = await renderBoard();
+
+    const card = screen.getByRole("article", { name: "残すタスク" });
+    await user.click(within(card).getByRole("button", { name: "削除" }));
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("article", { name: "残すタスク" })).toBeDefined();
+    expect(fake.requestsOf("DELETE")).toHaveLength(0);
+  });
+
   it("削除に失敗したとき、エラーが表示されタスクが残る", async () => {
     setupFakeSupabase({
       tasks: [buildTask({ id: "1", title: "残るタスク" })],

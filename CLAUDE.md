@@ -80,6 +80,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | UI | React 19.3 |
 | 言語 | TypeScript 5.9（`strict: true`） |
 | スタイリング | Tailwind CSS 4.3（`@tailwindcss/turbopack` で処理） |
+| UI コンポーネント | shadcn/ui（CLI 4.24 / スタイル `base-nova`。土台は `@base-ui/react` 1.9、アイコンは `lucide-react`） |
 | フォント | `next/font/google`（Geist / Geist Mono） |
 | Lint | ESLint 10 + `eslint-config-next`（core-web-vitals / typescript） |
 | データベース | Supabase（`@supabase/supabase-js` 2.120 + `@supabase/ssr` 0.12） |
@@ -95,15 +96,17 @@ task-kanban/
 │   ├── app/              # App Router のルート（ページ・レイアウト）
 │   │   ├── layout.tsx    # ルートレイアウト（フォント・globals.css の読み込み）
 │   │   ├── page.tsx      # トップページ (/)。見出しと <TaskBoard /> を表示
-│   │   ├── globals.css   # Tailwind の読み込みとテーマ変数 (@theme inline)
+│   │   ├── globals.css   # Tailwind・shadcn の読み込みとテーマ変数 (@theme inline / :root / .dark)
 │   │   └── favicon.ico
 │   ├── components/       # UI コンポーネント
+│   │   ├── ui/               # shadcn/ui の部品（npx shadcn@latest add で追加。button.tsx / card.tsx / alert-dialog.tsx など）
 │   │   ├── TaskBoard.tsx     # カンバン全体（一覧取得・追加・更新・削除の state 管理）
 │   │   ├── TaskColumn.tsx    # ステータスごとの列（＋ボタンでその列のステータスのタスクを追加）
 │   │   ├── TaskCard.tsx      # タスクカード（表示 ⇄ 編集の切り替え）
 │   │   ├── TaskForm.tsx      # 追加・編集共用フォーム（列・カードの中に表示）
 │   │   └── ConfirmDialog.tsx # 削除前の確認ダイアログ (role="alertdialog")
 │   ├── lib/
+│   │   ├── utils.ts          # cn()（クラス名の結合。shadcn 公式の cn パッケージを再エクスポート）
 │   │   ├── tasks/
 │   │   │   ├── types.ts      # Task 型・ステータスの並び順と表示名
 │   │   │   ├── validation.ts # 入力チェック（DB の check 制約と同じ上限）
@@ -120,6 +123,7 @@ task-kanban/
 ├── public/               # 静的ファイル（/ 直下で配信される SVG など）
 ├── __tests__/            # Vitest のテストファイル
 │   └── helpers/          # テスト用ヘルパー（fakeSupabase.ts など。テストとしては実行されない）
+├── components.json       # shadcn/ui の設定（スタイル・エイリアス・CSS の場所）
 ├── next.config.ts        # Next.js 設定（Cache Components・Turbopack ルール）
 ├── vitest.config.mts     # Vitest 設定
 ├── eslint.config.mjs     # ESLint flat config
@@ -147,6 +151,21 @@ npx vitest run -t "テスト名の一部"          # テスト名で絞り込み
 - **`next.config.ts` で実験的機能を有効化**: `cacheComponents: true`（Cache Components）と `partialPrefetching: true`。データ取得・キャッシュ・プリフェッチ周りを書く際は、これらを前提にドキュメントを確認すること。
 - **Tailwind CSS v4 は PostCSS ではなく Turbopack ローダー (`@tailwindcss/turbopack`) で処理**しており、`next.config.ts` の `turbopack.rules` に設定がある。PostCSS 設定ファイルや `tailwind.config.*` は存在しない。テーマ変数は `src/app/globals.css` の `@theme inline` で定義。
 - `LayoutProps<"/">` のようなルート型ヘルパーは Next.js が生成するグローバル型（`.next/types`）。
+
+## shadcn/ui
+
+- **部品の追加は `npx shadcn@latest add <名前>`**（例: `npx shadcn@latest add card`）。`src/components/ui/` にソースがコピーされ、必要なパッケージも入る。手順やオプションは Context7 MCP で最新のドキュメントを確認する。
+- `components/ui/` のファイルは自分のコードとして編集してよい。ただし `add` を `--overwrite` 付きでやり直すと上書きされる。
+- 部品は Radix UI ではなく **Base UI（`@base-ui/react`）ベース**（`components.json` の `style: "base-nova"`）。props や合成の書き方は Radix 版と違うことがあるため、Base UI 版のドキュメントを参照する。
+- クラス名の結合は `cn()` を使う。生成された部品は `cn` パッケージから直接 import しているが、自前のコンポーネントでは `@/lib/utils` から import する。
+- **テーマの色は `globals.css` の CSS 変数で管理**する（`:root` がライト、`.dark` がダーク。`@theme inline` で `bg-primary` などのクラスに対応付け）。色を変えるときは部品ではなく変数を書き換える。
+- **ダークモードは `.dark` クラスで切り替える**（`@custom-variant dark`）。OS の設定（`prefers-color-scheme`）では切り替わらず、現在はどこにも `.dark` を付けていないため常にライト表示。
+- **`shadcn init` などで `globals.css` が書き換えられたら、フォントの変数を確認する**。導入時に `--font-sans: var(--font-sans)` と自分自身を参照する形にされ、Geist が効かなくなったため、`layout.tsx` が定義する `--font-geist-sans` を参照するよう直している。
+- PostCSS は使っていない。`shadcn` の CLI は Tailwind v4 を検出して動くため、`postcss.config.*` を追加しない。
+- **導入済みの部品**: `button` / `card` / `badge` / `input` / `textarea` / `label` / `native-select` / `alert` / `alert-dialog`。自前コンポーネントでは色を `zinc-*` などで直書きせず、`bg-card` / `text-muted-foreground` / `text-destructive` などテーマ変数のクラスを使う（例外: 列の差し色は `TaskColumn.tsx` の `statusAccents` で管理）。
+- **ステータス選択は `NativeSelect`（ネイティブ `<select>`）を使う**。Base UI の `Select` はネイティブ要素ではなく、テストの `user.selectOptions` や E2E の `selectOption` が使えなくなるため。
+- **`ConfirmDialog` は shadcn の `AlertDialog`（Base UI）で実装**している。親が描画している間だけ `open` で開き、閉じる操作は `onOpenChange` で `onCancel` に流す（処理中は `eventDetails.cancel()` で閉じさせない）。開いたときのフォーカスは `initialFocus` でキャンセルボタンに向ける。
+- タスクカードは `<article>` として描画する必要があるため `Card` 部品は使わず、`TaskCard.tsx` で Card と同じクラスを当てている。
 
 ## Supabase
 

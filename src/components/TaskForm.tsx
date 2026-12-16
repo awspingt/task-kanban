@@ -1,6 +1,14 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   taskStatuses,
   taskStatusLabels,
@@ -43,6 +51,7 @@ export function TaskForm({
   const [values, setValues] = useState<TaskUpdateInput>(initialValues);
   const [errors, setErrors] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const hasErrors = errors.length > 0;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,81 +69,79 @@ export function TaskForm({
       aria-label={label}
       onSubmit={handleSubmit}
       noValidate
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3"
     >
-      <label htmlFor={`${id}-title`} className="text-sm font-medium">
-        タイトル
-      </label>
-      <input
-        id={`${id}-title`}
-        value={values.title}
-        maxLength={titleMaxLength}
-        onChange={(event) => setValues({ ...values, title: event.target.value })}
-        className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
-      />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-title`}>タイトル</Label>
+        <Input
+          id={`${id}-title`}
+          value={values.title}
+          maxLength={titleMaxLength}
+          placeholder="例: 企画書を書く"
+          aria-invalid={hasErrors || undefined}
+          onChange={(event) =>
+            setValues({ ...values, title: event.target.value })
+          }
+        />
+      </div>
 
-      <label htmlFor={`${id}-description`} className="text-sm font-medium">
-        説明
-      </label>
-      <textarea
-        id={`${id}-description`}
-        value={values.description}
-        maxLength={descriptionMaxLength}
-        rows={2}
-        onChange={(event) =>
-          setValues({ ...values, description: event.target.value })
-        }
-        className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
-      />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-description`}>説明</Label>
+        <Textarea
+          id={`${id}-description`}
+          value={values.description}
+          maxLength={descriptionMaxLength}
+          rows={2}
+          placeholder="任意"
+          onChange={(event) =>
+            setValues({ ...values, description: event.target.value })
+          }
+        />
+      </div>
 
       {showStatus && (
-        <>
-          <label htmlFor={`${id}-status`} className="text-sm font-medium">
-            ステータス
-          </label>
-          <select
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-status`}>ステータス</Label>
+          <NativeSelect
             id={`${id}-status`}
+            className="w-full"
             value={values.status}
             onChange={(event) =>
               setValues({ ...values, status: event.target.value as TaskStatus })
             }
-            className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
           >
             {taskStatuses.map((status) => (
-              <option key={status} value={status}>
+              <NativeSelectOption key={status} value={status}>
                 {taskStatusLabels[status]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </>
+          </NativeSelect>
+        </div>
       )}
 
-      {errors.length > 0 && (
-        <div role="alert" className="text-sm text-red-600">
+      {hasErrors && (
+        <div role="alert" className="text-sm text-destructive">
           {errors.map((error) => (
             <p key={error}>{error}</p>
           ))}
         </div>
       )}
 
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="rounded bg-zinc-900 px-3 py-1 text-sm text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
-        >
-          {submitLabel}
-        </button>
+      <div className="flex justify-end gap-2">
         {onCancel && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="rounded border border-zinc-300 px-3 py-1 text-sm dark:border-zinc-700"
           >
             キャンセル
-          </button>
+          </Button>
         )}
+        <Button type="submit" size="sm" disabled={isSubmitting}>
+          {submitLabel}
+        </Button>
       </div>
     </form>
   );
