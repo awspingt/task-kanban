@@ -86,7 +86,7 @@ export function TaskForm({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-description`}>説明</Label>
+        <Label htmlFor={`${id}-description`}>内容</Label>
         <Textarea
           id={`${id}-description`}
           value={values.description}

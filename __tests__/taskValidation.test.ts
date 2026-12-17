@@ -36,13 +36,13 @@ describe("validateTaskInput", () => {
     expect(errors).toEqual(["タイトルは100文字以内で入力してください。"]);
   });
 
-  it("説明が空文字のとき、エラーにならない", () => {
+  it("内容が空文字のとき、エラーにならない", () => {
     const errors = validateTaskInput(buildInput({ description: "" }));
 
     expect(errors).toEqual([]);
   });
 
-  it("説明が1000文字のとき、エラーにならない", () => {
+  it("内容が1000文字のとき、エラーにならない", () => {
     const errors = validateTaskInput(
       buildInput({ description: "い".repeat(1000) }),
     );
@@ -50,15 +50,15 @@ describe("validateTaskInput", () => {
     expect(errors).toEqual([]);
   });
 
-  it("説明が1001文字のとき、文字数のエラーになる", () => {
+  it("内容が1001文字のとき、文字数のエラーになる", () => {
     const errors = validateTaskInput(
       buildInput({ description: "い".repeat(1001) }),
     );
 
-    expect(errors).toEqual(["説明は1000文字以内で入力してください。"]);
+    expect(errors).toEqual(["内容は1000文字以内で入力してください。"]);
   });
 
-  it("タイトルと説明の両方が不正なとき、両方のエラーになる", () => {
+  it("タイトルと内容の両方が不正なとき、両方のエラーになる", () => {
     const errors = validateTaskInput({
       title: "",
       description: "い".repeat(1001),
@@ -66,7 +66,7 @@ describe("validateTaskInput", () => {
 
     expect(errors).toEqual([
       "タイトルを入力してください。",
-      "説明は1000文字以内で入力してください。",
+      "内容は1000文字以内で入力してください。",
     ]);
   });
 });

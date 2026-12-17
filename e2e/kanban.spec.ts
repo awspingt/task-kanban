@@ -88,7 +88,7 @@ test("未着手に追加したタスクを編集で進行中に移し、完了�
     await page.getByRole("button", { name: "未着手にタスクを追加" }).click();
     const form = todo.getByRole("form", { name: "タスクを追加" });
     await form.getByLabel("タイトル").fill(createdTitle);
-    await form.getByLabel("説明").fill("Playwright で追加したタスク");
+    await form.getByLabel("内容").fill("Playwright で追加したタスク");
     await form.getByRole("button", { name: "追加", exact: true }).click();
 
     await expectTaskCount(page, "未着手", 1);
@@ -110,7 +110,7 @@ test("未着手に追加したタスクを編集で進行中に移し、完了�
     await expect(form.getByLabel("ステータス")).toHaveValue("todo");
 
     await form.getByLabel("タイトル").fill(updatedTitle);
-    await form.getByLabel("説明").fill("編集して進行中に移動");
+    await form.getByLabel("内容").fill("編集して進行中に移動");
     await form.getByLabel("ステータス").selectOption({ label: "進行中" });
     await form.getByRole("button", { name: "保存", exact: true }).click();
 
@@ -126,7 +126,7 @@ test("未着手に追加したタスクを編集で進行中に移し、完了�
     await page.getByRole("button", { name: "完了にタスクを追加" }).click();
     const form = done.getByRole("form", { name: "タスクを追加" });
     await form.getByLabel("タイトル").fill(doneTitle);
-    await form.getByLabel("説明").fill("完了列に直接追加");
+    await form.getByLabel("内容").fill("完了列に直接追加");
     await form.getByRole("button", { name: "追加", exact: true }).click();
 
     await expectTaskCount(page, "完了", 1);
