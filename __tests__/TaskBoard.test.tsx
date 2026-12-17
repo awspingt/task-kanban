@@ -104,6 +104,15 @@ describe("TaskBoard タスクの追加", () => {
     ).toBeDefined();
   });
 
+  it("追加フォームを開いたとき、内容の入力欄が表示される", async () => {
+    setupFakeSupabase({ tasks: [] });
+    const { user } = await renderBoard();
+
+    const form = await openAddForm(user, "未着手");
+
+    expect(within(form).getByLabelText("内容")).toBeDefined();
+  });
+
   it.each<{ columnName: ColumnName }>([
     { columnName: "未着手" },
     { columnName: "進行中" },

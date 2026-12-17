@@ -26,7 +26,7 @@ export function validateTaskInput(input: TaskInput): string[] {
   }
 
   if (countChars(description) > descriptionMaxLength) {
-    errors.push(`説明は${descriptionMaxLength}文字以内で入力してください。`);
+    errors.push(`内容は${descriptionMaxLength}文字以内で入力してください。`);
   }
 
   return errors;
